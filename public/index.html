@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plateforme de Vidéos de Formation</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                Formation Vidéos
+            </h1>
+            <div class="header-actions">
+                <button id="adminBtn" class="btn-secondary">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                    Admin
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div id="searchSection" class="search-section">
+            <input type="text" id="searchInput" placeholder="Rechercher une vidéo..." class="search-input">
+        </div>
+
+        <div id="videoGrid" class="video-grid"></div>
+
+        <div id="videoPlayer" class="video-player" style="display: none;">
+            <button id="backBtn" class="btn-secondary">← Retour</button>
+            <div class="player-container">
+                <video id="player" controls></video>
+                <div id="externalPlayer" style="display: none;"></div>
+            </div>
+            <div class="video-info">
+                <h2 id="videoTitle"></h2>
+                <div class="video-meta">
+                    <span id="videoViews">0 vues</span>
+                    <span id="videoDate"></span>
+                </div>
+                <p id="videoDescription"></p>
+                <button id="deleteBtn" class="btn-danger" style="display: none;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    Supprimer
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Admin Login -->
+    <div id="adminModal" class="modal">
+        <div class="modal-content">
+            <h2>Connexion Admin</h2>
+            <input type="password" id="adminPassword" placeholder="Mot de passe" class="input">
+            <div class="modal-actions">
+                <button id="loginBtn" class="btn-primary">Connexion</button>
+                <button id="cancelBtn" class="btn-secondary">Annuler</button>
+            </div>
+            <p class="hint"> Reserver à l'equipe IT</p>
+        </div>
+    </div>
+
+    <!-- Modal Admin Panel -->
+    <div id="adminPanel" class="modal">
+        <div class="modal-content admin-panel">
+            <h2>Administration</h2>
+            
+            <div class="admin-tabs">
+                <button class="tab-btn active" data-tab="upload">Upload Vidéo</button>
+                <button class="tab-btn" data-tab="url">Ajouter URL</button>
+            </div>
+
+            <div id="uploadTab" class="tab-content active">
+                <form id="uploadForm">
+                    <input type="text" id="uploadTitle" placeholder="Titre de la vidéo" required class="input">
+                    <textarea id="uploadDescription" placeholder="Description (optionnelle)" class="input"></textarea>
+                    <input type="file" id="videoFile" accept="video/*" required class="input">
+                    <div id="uploadProgress" style="display: none;">
+                        <div class="progress-bar">
+                            <div id="progressFill" class="progress-fill"></div>
+                        </div>
+                        <p id="progressText">0%</p>
+                    </div>
+                    <button type="submit" class="btn-primary">Télécharger</button>
+                </form>
+            </div>
+
+            <div id="urlTab" class="tab-content">
+                <form id="urlForm">
+                    <input type="text" id="urlTitle" placeholder="Titre de la vidéo" required class="input">
+                    <textarea id="urlDescription" placeholder="Description (optionnelle)" class="input"></textarea>
+                    <input type="url" id="videoUrl" placeholder="URL de la vidéo (YouTube, Vimeo, MP4...)" required class="input">
+                    <button type="submit" class="btn-primary">Ajouter</button>
+                </form>
+            </div>
+
+            <button id="closeAdminBtn" class="btn-secondary">Fermer</button>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

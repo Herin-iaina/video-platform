@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  video-platform:
+    build: .
+    container_name: video_training_platform
+    ports:
+      - "4000:3000"
+    volumes:
+      - ./server/videos:/app/server/videos
+      - ./data:/app/data
+    environment:
+      - NODE_ENV=production
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
+      - PORT=3000
+    restart: unless-stopped
