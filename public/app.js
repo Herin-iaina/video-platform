@@ -56,9 +56,12 @@ function renderVideos(filteredVideos = videos) {
     elements.videoGrid.innerHTML = filteredVideos.map(video => `
         <div class="video-card" data-video-id="${video.id}">
             <div class="video-thumbnail" onclick="playVideo(${video.id})">
-                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+                ${getThumbnail(video)}
+                <div class="play-overlay">
+                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
                     <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                </svg>
+                    </svg>
+                </div>
             </div>
             <div class="video-card-info">
                 <div onclick="playVideo(${video.id})" style="cursor: pointer;">
@@ -82,6 +85,36 @@ function renderVideos(filteredVideos = videos) {
     `).join('');
 }
 
+// Générer thumbnail pour la vidéo
+function getThumbnail(video) {
+    if (video.filename === 'external') {
+        const url = video.url;
+        
+        // YouTube
+        if (url.includes('youtube.com') || url.includes('youtu.be')) {
+            const videoId = url.includes('youtu.be') 
+                ? url.split('youtu.be/')[1]?.split('?')[0]
+                : url.split('v=')[1]?.split('&')[0];
+            return `<img src="https://img.youtube.com/vi/${videoId}/maxresdefault.jpg" 
+                         onerror="this.src='https://img.youtube.com/vi/${videoId}/hqdefault.jpg'" 
+                         alt="${escapeHtml(video.title)}">`;
+        }
+        
+        // Vimeo - pas de thumbnail direct
+        if (url.includes('vimeo.com')) {
+            return '';
+        }
+    } else {
+        // Vidéos locales - afficher le thumbnail généré
+        const thumbnailFilename = video.filename.replace(/\.[^/.]+$/, '') + '.jpg';
+        return `<img src="${API_URL}/thumbnails/${thumbnailFilename}" 
+                     onerror="this.style.display='none'" 
+                     alt="${escapeHtml(video.title)}">`;
+    }
+    
+    return '';
+}
+
 // Lire une vidéo
 async function playVideo(videoId) {
     const video = videos.find(v => v.id === videoId);
@@ -102,7 +135,11 @@ async function playVideo(videoId) {
     }
 
     // Incrémenter les vues
-    await fetch(`${API_URL}/api/videos/${videoId}/view`, { method: 'POST' });
+    try {
+        await fetch(`${API_URL}/api/videos/${videoId}/view`, { method: 'POST' });
+    } catch (err) {
+        console.log('Erreur incrémentation vues');
+    }
 
     // Afficher la vidéo
     if (video.filename === 'external') {
@@ -110,10 +147,24 @@ async function playVideo(videoId) {
         elements.externalPlayer.style.display = 'block';
         elements.externalPlayer.innerHTML = getEmbedCode(video.url);
     } else {
-        elements.player.style.display = 'block';
         elements.externalPlayer.style.display = 'none';
-        elements.player.src = `${API_URL}/videos/${video.filename}`;
+        elements.player.style.display = 'block';
+        
+        // Arrêter la vidéo précédente
+        elements.player.pause();
+        elements.player.src = '';
+        
+        // Charger la nouvelle vidéo
+        const videoUrl = `${API_URL}/videos/${video.filename}`;
+        console.log('Chargement vidéo:', videoUrl);
+        
+        elements.player.src = videoUrl;
         elements.player.load();
+        
+        // Démarrer la lecture automatiquement
+        elements.player.play().catch(err => {
+            console.log('Lecture automatique bloquée:', err);
+        });
     }
 }
 

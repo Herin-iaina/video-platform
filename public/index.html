@@ -15,6 +15,9 @@
                 </svg>
                 Formation Vidéos
             </h1>
+            <div class="header-logo" >
+                <img width="80" height="80" src="logo.webp" alt="Logo de l'entreprise" class="company-logo">
+            </div>
             <div class="header-actions">
                 <button id="adminBtn" class="btn-secondary">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -37,7 +40,9 @@
         <div id="videoPlayer" class="video-player" style="display: none;">
             <button id="backBtn" class="btn-secondary">← Retour</button>
             <div class="player-container">
-                <video id="player" controls></video>
+                <video id="player" controls preload="metadata" playsinline>
+                    Votre navigateur ne supporte pas la lecture de vidéos.
+                </video>
                 <div id="externalPlayer" style="display: none;"></div>
             </div>
             <div class="video-info">

@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const sqlite3 = require('sqlite3').verbose();
 const cors = require('cors');
+const ffmpeg = require('fluent-ffmpeg');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -13,7 +14,46 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '../public')));
-app.use('/videos', express.static(path.join(__dirname, 'videos')));
+// app.use('/videos', express.static(path.join(__dirname, 'videos')));
+app.use('/thumbnails', express.static(path.join(__dirname, 'thumbnails')));
+
+
+// Route spéciale pour le streaming vidéo avec range support
+app.get('/videos/:filename', (req, res) => {
+  const filename = req.params.filename;
+  const videoPath = path.join(__dirname, 'videos', filename);
+  
+  if (!fs.existsSync(videoPath)) {
+    return res.status(404).send('Vidéo non trouvée');
+  }
+
+  const stat = fs.statSync(videoPath);
+  const fileSize = stat.size;
+  const range = req.headers.range;
+
+  if (range) {
+    const parts = range.replace(/bytes=/, "").split("-");
+    const start = parseInt(parts[0], 10);
+    const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+    const chunksize = (end - start) + 1;
+    const file = fs.createReadStream(videoPath, { start, end });
+    const head = {
+      'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': chunksize,
+      'Content-Type': 'video/mp4',
+    };
+    res.writeHead(206, head);
+    file.pipe(res);
+  } else {
+    const head = {
+      'Content-Length': fileSize,
+      'Content-Type': 'video/mp4',
+    };
+    res.writeHead(200, head);
+    fs.createReadStream(videoPath).pipe(res);
+  }
+});
 
 // Base de données SQLite
 const dbPath = path.join(__dirname, '../data/videos.db');
@@ -35,11 +75,16 @@ db.run(`
 `);
 
 // Configuration Multer pour l'upload
+// Configuration Multer pour l'upload
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     const uploadDir = path.join(__dirname, 'videos');
+    const thumbDir = path.join(__dirname, 'thumbnails');
     if (!fs.existsSync(uploadDir)) {
       fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    if (!fs.existsSync(thumbDir)) {
+      fs.mkdirSync(thumbDir, { recursive: true });
     }
     cb(null, uploadDir);
   },
@@ -114,8 +159,24 @@ app.post('/api/videos/:id/view', (req, res) => {
   });
 });
 
+
+// Générer thumbnail depuis une vidéo
+function generateThumbnail(videoPath, outputPath) {
+  return new Promise((resolve, reject) => {
+    ffmpeg(videoPath)
+      .screenshots({
+        timestamps: ['10%'],
+        filename: path.basename(outputPath),
+        folder: path.dirname(outputPath),
+        size: '1280x720'
+      })
+      .on('end', () => resolve(outputPath))
+      .on('error', (err) => reject(err));
+  });
+}
+
 // Upload vidéo (Admin)
-app.post('/api/videos/upload', checkAdmin, upload.single('video'), (req, res) => {
+app.post('/api/videos/upload', checkAdmin, upload.single('video'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'Aucun fichier téléchargé' });
   }
@@ -123,14 +184,27 @@ app.post('/api/videos/upload', checkAdmin, upload.single('video'), (req, res) =>
   const { title, description } = req.body;
   const filename = req.file.filename;
   const size = req.file.size;
+  const thumbnailFilename = filename.replace(/\.[^/.]+$/, '') + '.jpg';
+  const thumbnailPath = path.join(__dirname, 'thumbnails', thumbnailFilename);
+
+  // Générer le thumbnail
+  try {
+    await generateThumbnail(req.file.path, thumbnailPath);
+  } catch (err) {
+    console.log('Erreur génération thumbnail:', err.message);
+    // Continue même si le thumbnail échoue
+  }
 
   db.run(
     'INSERT INTO videos (title, description, filename, size) VALUES (?, ?, ?, ?)',
     [title, description || '', filename, size],
     function(err) {
       if (err) {
-        // Supprimer le fichier en cas d'erreur
+        // Supprimer les fichiers en cas d'erreur
         fs.unlinkSync(req.file.path);
+        if (fs.existsSync(thumbnailPath)) {
+          fs.unlinkSync(thumbnailPath);
+        }
         res.status(500).json({ error: err.message });
         return;
       }
@@ -187,8 +261,14 @@ app.delete('/api/videos/:id', checkAdmin, (req, res) => {
     // Supprimer le fichier physique si ce n'est pas une URL externe
     if (row.filename !== 'external') {
       const filePath = path.join(__dirname, 'videos', row.filename);
+      const thumbnailFilename = row.filename.replace(/\.[^/.]+$/, '') + '.jpg';
+      const thumbnailPath = path.join(__dirname, 'thumbnails', thumbnailFilename);
+      
       if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
+      }
+      if (fs.existsSync(thumbnailPath)) {
+        fs.unlinkSync(thumbnailPath);
       }
     }
 
